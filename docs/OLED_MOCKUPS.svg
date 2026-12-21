@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1140" viewBox="0 0 960 1140" role="img" aria-label="Ten OLED concept layouts">
+<rect width="960" height="1140" fill="#f1f4f6"/>
+<style>text{font-family:monospace} .title{font-family:system-ui,sans-serif;font-weight:700;fill:#172b35}.label{font-family:system-ui,sans-serif;fill:#334b58;font-size:15px}.w{fill:#edfaff}.b{fill:#62dafa}.y{fill:#f7df55}.thin{fill:none;stroke-width:1}.p{font-size:7px}</style>
+<text class="title" x="24" y="36" font-size="24">PC Volume and Telemetry — OLED concepts</text>
+<text class="label" x="24" y="59">Recreated from original chat · illustrative values · not implemented</text>
+<text class="title" x="24" y="94" font-size="19">128 × 32 monochrome wide display</text>
+<rect x="24" y="108" width="448" height="142" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="40" y="131">Volume</text><g transform="translate(56 141) scale(3)"><rect width="128" height="32" rx=".7" fill="#050505"/>
+<text x="5" y="9" font-size="7" class="w" text-anchor="start" font-weight="normal">VOLUME</text>
+<text x="123" y="26" font-size="20" class="w" text-anchor="end" font-weight="bold">32%</text>
+<rect x="5" y="15" width="59" height="8" rx=".7" fill="none" stroke="#edfaff" stroke-width=".7"/><rect x="6.5" y="16.5" width="17.92" height="5" fill="#edfaff"/>
+</g>
+<rect x="488" y="108" width="448" height="142" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="504" y="131">Temperatures</text><g transform="translate(520 141) scale(3)"><rect width="128" height="32" rx=".7" fill="#050505"/>
+<text x="5" y="10" font-size="8" class="w" text-anchor="start" font-weight="normal">CPU</text>
+<text x="70" y="10" font-size="8" class="w" text-anchor="start" font-weight="normal">GPU</text>
+<text x="5" y="26" font-size="15" class="w" text-anchor="start" font-weight="normal">39°C</text>
+<text x="70" y="26" font-size="15" class="w" text-anchor="start" font-weight="normal">51°C</text>
+</g>
+<rect x="24" y="261" width="448" height="142" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="40" y="284">Utilization</text><g transform="translate(56 294) scale(3)"><rect width="128" height="32" rx=".7" fill="#050505"/>
+<text x="5" y="9" font-size="7" class="w" text-anchor="start" font-weight="normal">CPU</text>
+<rect x="26" y="3" width="70" height="6" rx=".7" fill="none" stroke="#edfaff" stroke-width=".7"/><rect x="27.5" y="4.5" width="22.78" height="3" fill="#edfaff"/>
+<text x="123" y="9" font-size="7" class="w" text-anchor="end" font-weight="normal">34%</text>
+<text x="5" y="19" font-size="7" class="w" text-anchor="start" font-weight="normal">GPU</text>
+<rect x="26" y="13" width="70" height="6" rx=".7" fill="none" stroke="#edfaff" stroke-width=".7"/><rect x="27.5" y="14.5" width="46.23" height="3" fill="#edfaff"/>
+<text x="123" y="19" font-size="7" class="w" text-anchor="end" font-weight="normal">69%</text>
+<text x="5" y="29" font-size="7" class="w" text-anchor="start" font-weight="normal">RAM</text>
+<rect x="26" y="23" width="70" height="6" rx=".7" fill="none" stroke="#edfaff" stroke-width=".7"/><rect x="27.5" y="24.5" width="37.52" height="3" fill="#edfaff"/>
+<text x="123" y="29" font-size="7" class="w" text-anchor="end" font-weight="normal">56%</text>
+</g>
+<rect x="488" y="261" width="448" height="142" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="504" y="284">Gaming</text><g transform="translate(520 294) scale(3)"><rect width="128" height="32" rx=".7" fill="#050505"/>
+<text x="5" y="23" font-size="20" class="w" text-anchor="start" font-weight="normal">144</text>
+<text x="6" y="30" font-size="6" class="w" text-anchor="start" font-weight="normal">FPS</text>
+<path d="M57 24 L64 21 L71 25 L78 11 L85 14 L92 10 L99 16 L106 13 L113 6 L122 10" stroke="#edfaff" fill="none" stroke-width="1.2"/>
+</g>
+<rect x="24" y="414" width="448" height="142" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="40" y="437">Clock</text><g transform="translate(56 447) scale(3)"><rect width="128" height="32" rx=".7" fill="#050505"/>
+<text x="64" y="22" font-size="21" class="w" text-anchor="middle" font-weight="bold">12:04</text>
+<text x="64" y="29" font-size="6" class="w" text-anchor="middle" font-weight="normal">MON DEC 21</text>
+</g>
+<rect x="488" y="414" width="448" height="142" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="504" y="437">Mute</text><g transform="translate(520 447) scale(3)"><rect width="128" height="32" rx=".7" fill="#050505"/>
+<path d="M12 13 H18 L27 6 V26 L18 19 H12 Z M33 12 L41 20 M41 12 L33 20" fill="none" stroke="#edfaff" stroke-width="2"/>
+<text x="50" y="21" font-size="15" class="w" text-anchor="start" font-weight="normal">MUTED</text>
+</g>
+<text class="title" x="24" y="594" font-size="19">128 × 64 SSD1306 · fixed yellow header / blue content</text>
+<rect x="24" y="608" width="448" height="233" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="40" y="631">System volume</text><g transform="translate(56 641) scale(3)"><rect width="128" height="64" rx=".7" fill="#050505"/>
+<text x="5" y="11" font-size="9" class="y" text-anchor="start" font-weight="normal">SYSTEM VOLUME</text>
+<text x="64" y="43" font-size="28" class="b" text-anchor="middle" font-weight="bold">32%</text>
+<rect x="8" y="50" width="112" height="7" rx=".7" fill="none" stroke="#62dafa" stroke-width=".7"/><rect x="9.5" y="51.5" width="34.88" height="4" fill="#62dafa"/>
+</g>
+<rect x="488" y="608" width="448" height="233" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="504" y="631">System status</text><g transform="translate(520 641) scale(3)"><rect width="128" height="64" rx=".7" fill="#050505"/>
+<text x="5" y="11" font-size="9" class="y" text-anchor="start" font-weight="normal">SYSTEM STATUS</text>
+<text x="5" y="28" font-size="9" class="b" text-anchor="start" font-weight="normal">CPU 39°C</text>
+<rect x="66" y="21" width="56" height="7" rx=".7" fill="none" stroke="#62dafa" stroke-width=".7"/><rect x="67.5" y="22.5" width="18.02" height="4" fill="#62dafa"/>
+<text x="5" y="41" font-size="9" class="b" text-anchor="start" font-weight="normal">GPU 51°C</text>
+<rect x="66" y="34" width="56" height="7" rx=".7" fill="none" stroke="#62dafa" stroke-width=".7"/><rect x="67.5" y="35.5" width="36.57" height="4" fill="#62dafa"/>
+<text x="5" y="54" font-size="9" class="b" text-anchor="start" font-weight="normal">RAM 56%</text>
+<rect x="66" y="47" width="56" height="7" rx=".7" fill="none" stroke="#62dafa" stroke-width=".7"/><rect x="67.5" y="48.5" width="29.680000000000003" height="4" fill="#62dafa"/>
+</g>
+<rect x="24" y="852" width="448" height="233" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="40" y="875">Performance</text><g transform="translate(56 885) scale(3)"><rect width="128" height="64" rx=".7" fill="#050505"/>
+<text x="5" y="11" font-size="9" class="y" text-anchor="start" font-weight="normal">PERFORMANCE</text>
+<text x="5" y="45" font-size="29" class="b" text-anchor="start" font-weight="bold">144</text>
+<text x="6" y="56" font-size="8" class="b" text-anchor="start" font-weight="normal">FPS</text>
+<path d="M72 50 L79 31 L86 36 L93 27 L100 32 L107 23 L114 34 L122 28" stroke="#62dafa" fill="none" stroke-width="1.5"/>
+</g>
+<rect x="488" y="852" width="448" height="233" rx="12" fill="#fff" stroke="#c9d4da"/><text class="label" x="504" y="875">Clock</text><g transform="translate(520 885) scale(3)"><rect width="128" height="64" rx=".7" fill="#050505"/>
+<text x="64" y="11" font-size="9" class="y" text-anchor="middle" font-weight="normal">MON DEC 21</text>
+<text x="64" y="41" font-size="27" class="b" text-anchor="middle" font-weight="bold">12:17</text>
+<text x="64" y="56" font-size="8" class="b" text-anchor="middle" font-weight="normal">CPU 39°  VOL 32%</text>
+</g>
+<text class="label" x="24" y="1120">Date and FPS history require additional data or firmware; two-color pixels have fixed physical regions.</text></svg>
