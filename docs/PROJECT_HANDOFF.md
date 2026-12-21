@@ -25,7 +25,7 @@ The project expanded from two digits to a vintage four-digit display, a separate
 | 3 | CU34 | CPU use % |
 | 4 | GL69 | GPU use % |
 | 5 | rU56 | Physical RAM use % |
-| 6 | FP99 | FPS (attempted; outstanding issue) |
+| 6 | FP99 | FPS (observed working after RTSS/telemetry restart) |
 | 7 | HH.MM | 24-hour local PC time; blinking middle DP |
 
 Values are illustrative. Numeric fields use a two-digit formatter: negative values clamp to zero; every value >=100 shows HI (including FPS and temperature, not just percent). Midnight is correctly 0000. The original display cannot show a proper V or full labels; Uo is the seven-segment approximation. OLED can eliminate those compromises.
@@ -110,7 +110,7 @@ V master volume 0–100; M mute 0/1; C and G CPU/GPU temperatures °C; U and L C
 - Windows 11 desktop, Ryzen 5 5600X and Radeon RX 6900 XT as reported in original project.
 - Pycaw/comtypes: Windows audio endpoint (new EndpointVolume property, older COM Activate fallback).
 - LibreHardwareMonitor local JSON: http://localhost:8085/data.json, request timeout 0.5 seconds. Recursively parse nested Children; SensorId and Text used to identify CPU/GPU temp/load; CPU temp maximum matching package/core/Tctl, GPU core match, CPU total. psutil supplies RAM percent and fallback CPU percent.
-- RTSS: current Python implementation reads named shared memory RTSSSharedMemoryV2 via mmap/struct, not the web endpoint. FPS still unresolved at end of transcript; it is the only metric explicitly called out as failing after final assembly. See historical proposed patch; its offset comments conflict and actual binary layout must be checked.
+- RTSS: current Python implementation reads named shared memory RTSSSharedMemoryV2 via mmap/struct, not the web endpoint. The transcript ends with FPS troubleshooting, but the owner subsequently confirmed that enabling the RTSS on-screen display and restarting the telemetry service restored FPS at least once. No code changes were made. The proposed patch is retained solely as historical, untested material; no need to apply it to a working setup.
 - Monitor state: hidden Windows message window on background daemon thread using ctypes; GUID_CONSOLE_DISPLAY_STATE with WM_POWERBROADCAST/PBT_POWERSETTINGCHANGE. Stores global monitor_on flag; zero when off, one otherwise.
 - datetime.now().strftime("%H%M") supplies local time.
 - Main loop reconnects if missing serial, reads queued fine-adjust commands, collects metrics, writes packet, sleeps 1 second.
@@ -131,7 +131,7 @@ V master volume 0–100; M mute 0/1; C and G CPU/GPU temperatures °C; U and L C
 py -m pip install -r windows/requirements.txt
 ```
 2. Run LibreHardwareMonitor; enable Options → Remote Web Server → Run at port 8085. Verify http://localhost:8085/data.json returns sensor data. Keep locally scoped rather than intentionally exposing telemetry over network.
-3. Install/start RivaTuner Statistics Server if FPS is wanted. Test overlay in an actual game to confirm RTSS capture; overlay working does not imply the Python reader works. Test with console output before running silently.
+3. Install/start RivaTuner Statistics Server if FPS is wanted. Test overlay in an actual game to confirm RTSS capture, then restart the Python telemetry service if FPS is not updating. This restored FPS with the original script at least once. Test with console output before running silently.
 4. Run `py windows/telemetry.py` using repo-relative paths. Expect a connection message naming COM port. Stop the process before reflashing; do not run two serial consumers at once.
 5. Silent logon: find pythonw path with `py -c "import sys; print(sys.executable.replace('python.exe','pythonw.exe'))"`. Task Scheduler → Create Task, run only when user logged on, at logon with optional 10-sec delay. Action start chosen pythonw.exe with full absolute telemetry.py path, working directory containing script. Disable maximum run duration and optionally restart on failure. This was the recommended setup, not confirmed installed. Startup-folder shortcut to pythonw plus script path is simpler.
 6. Verify volume changes externally and with knob, mode cycling, mute, fine turn, double/triple, monitor timeout/wake, clock, temperatures/load and reconnect.
@@ -149,14 +149,14 @@ py -m pip install -r windows/requirements.txt
 | Arduino compilation | Next-track constant corrected; see setup. |
 | Telemetry absent after C++ migration | Previous Python detection looked for CircuitPython VID/description and data interface; changed to observed TinyUSB 239A:CAFE. |
 | 76 ↔ 78 bouncy volume | 3/10 ms edge debounce attempts unreliable; brought in four-state transition table. Direction was flipped, fixed with <0. |
-| No FPS despite RTSS overlay | Reader uses shared memory but original code silently catches errors and assumes records/offsets. Proposed change reads 32-byte header, derives mapping length, uses +268 and prints exceptions; not shown tested. |
+| FPS initially absent | Enabling the in-game RTSS overlay and restarting Python telemetry restored FPS at least once with unchanged code. Historical proposed shared-memory patch was never applied. If it recurs, check startup order and diagnostics before modifying the reader. |
 | 00:00 seemed like failed telemetry | Midnight; working clock. |
 | Inactive LEDs visible | Same when unplugged, ambient reflection rather than software ghosting; filter trial planned. |
 
 ## 6. Maintenance and open work
 
 - Obtain actual running .ino and telemetry.py to replace/confirm reconstructions. Preserve baseline before changing firmware.
-- Verify FPS against RTSS shared-memory schema and installed version. Expose real error/unknown rather than reporting zero on all exceptions; consider foreground app matching. Current reader picks max and assumes header/offset, size/signature. No validated fix yet.
+- FPS was observed working with unchanged code after restart. If it recurs, investigate startup order and error handling; verify shared-memory schema before making any reader changes. The reader picks max and returns zero on exceptions. The archived patch is untested and unnecessary for the observed recovery.
 - Ensure reliable PC serial reconnection/error handling, including explicit close and try again; distinguish missing sensor readings from zero; consider refreshing default audio endpoint if device changes.
 - Shared volatile variables are not a full inter-core synchronization strategy. If improving vintage firmware, use proper atomic/lock/frame handoff; ensure encoder poll cannot starve due to HID delay or serial.
 - 50 ms GUI update, approx 1 sec host telemetry means displayed volume can lag; held fine adjustment processed during host polling. Improve independently if desired.
