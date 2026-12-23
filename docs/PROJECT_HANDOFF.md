@@ -108,7 +108,7 @@ V master volume 0–100; M mute 0/1; C and G CPU/GPU temperatures °C; U and L C
 
 ### Host data sources
 - Windows 11 desktop, Ryzen 5 5600X and Radeon RX 6900 XT as reported in original project.
-- Pycaw/comtypes: Windows audio endpoint (new EndpointVolume property, older COM Activate fallback).
+- Pycaw/comtypes: Windows audio endpoint (new EndpointVolume property, older COM Activate fallback). Updated to resolve the current default playback endpoint on every telemetry cycle; transient lookup/read failures retry on the next cycle.
 - LibreHardwareMonitor local JSON: http://localhost:8085/data.json, request timeout 0.5 seconds. Recursively parse nested Children; SensorId and Text used to identify CPU/GPU temp/load; CPU temp maximum matching package/core/Tctl, GPU core match, CPU total. psutil supplies RAM percent and fallback CPU percent.
 - RTSS: current Python implementation reads named shared memory RTSSSharedMemoryV2 via mmap/struct, not the web endpoint. The transcript ends with FPS troubleshooting, but the owner subsequently confirmed that the original game did not provide FPS data to RTSS. A locally developed game did; enabling the overlay and restarting the telemetry service produced a reading with unchanged code. No code changes were made. The proposed patch is retained solely as historical, untested material; no need to apply it to a working setup.
 - Monitor state: hidden Windows message window on background daemon thread using ctypes; GUID_CONSOLE_DISPLAY_STATE with WM_POWERBROADCAST/PBT_POWERSETTINGCHANGE. Stores global monitor_on flag; zero when off, one otherwise.
@@ -150,6 +150,7 @@ py -m pip install -r windows/requirements.txt
 | Telemetry absent after C++ migration | Previous Python detection looked for CircuitPython VID/description and data interface; changed to observed TinyUSB 239A:CAFE. |
 | 76 ↔ 78 bouncy volume | 3/10 ms edge debounce attempts unreliable; brought in four-state transition table. Direction was flipped, fixed with <0. |
 | FPS initially absent | The original game did not provide FPS data to RTSS; a different, locally developed game did. Enabling its overlay and restarting Python telemetry produced a reading with unchanged code. Historical proposed shared-memory patch was never applied. If it recurs, check startup order and diagnostics before modifying the reader. |
+| Audio output switched from HDMI to Realtek | Native HID followed the new output; telemetry stayed on the original endpoint. Fixed by re-resolving the default playback endpoint each cycle and retrying transient errors. Mocked switch/recovery test passed; physical validation pending. |
 | 00:00 seemed like failed telemetry | Midnight; working clock. |
 | Inactive LEDs visible | Same when unplugged, ambient reflection rather than software ghosting; filter trial planned. |
 
@@ -157,7 +158,7 @@ py -m pip install -r windows/requirements.txt
 
 - Obtain actual running .ino and telemetry.py to replace/confirm reconstructions. Preserve baseline before changing firmware.
 - FPS was observed working with unchanged code after restart. If it recurs, first test a game known to expose FPS to RTSS, then investigate startup order and error handling; verify shared-memory schema before making any reader changes. The reader picks max and returns zero on exceptions. The archived patch is untested and unnecessary for the observed recovery.
-- Ensure reliable PC serial reconnection/error handling, including explicit close and try again; distinguish missing sensor readings from zero; consider refreshing default audio endpoint if device changes.
+- Ensure reliable PC serial reconnection/error handling, including explicit close and try again; distinguish missing sensor readings from zero; default audio endpoint now refreshes on every cycle (implemented; Windows hardware validation pending).
 - Shared volatile variables are not a full inter-core synchronization strategy. If improving vintage firmware, use proper atomic/lock/frame handoff; ensure encoder poll cannot starve due to HID delay or serial.
 - 50 ms GUI update, approx 1 sec host telemetry means displayed volume can lag; held fine adjustment processed during host polling. Improve independently if desired.
 - Consider a proper display driver. Identify spare IC markings from garage; verify electrical limits.
