@@ -155,7 +155,6 @@ def find_rp2040_port():
 # ---------------- MAIN ----------------
 def main():
    start_display_power_watcher()
-   vol_if = get_volume_interface()
    ser = None
 
    while True:
@@ -171,6 +170,15 @@ def main():
                time.sleep(2.0)
                continue
 
+       # Refresh the default playback endpoint each cycle so HDMI, Realtek,
+       # headphones, etc. follow Windows without restarting telemetry.
+       try:
+           vol_if = get_volume_interface()
+       except Exception:
+           # Windows can briefly have no default endpoint during a switch.
+           time.sleep(POLL_INTERVAL)
+           continue
+
        # Handle fine-tune volume commands coming back from RP2040
        try:
            while ser.in_waiting:
@@ -184,8 +192,13 @@ def main():
        except Exception:
            pass
 
-       vol_pct = int(round(vol_if.GetMasterVolumeLevelScalar() * 100))
-       muted = int(vol_if.GetMute())
+       try:
+           vol_pct = int(round(vol_if.GetMasterVolumeLevelScalar() * 100))
+           muted = int(vol_if.GetMute())
+       except Exception:
+           # The endpoint may have changed or disappeared during this cycle.
+           time.sleep(POLL_INTERVAL)
+           continue
        ram_pct = int(round(psutil.virtual_memory().percent))
        stats = get_lhm_stats()
        fps = get_rtss_fps()
