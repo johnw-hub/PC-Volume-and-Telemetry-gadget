@@ -37,7 +37,7 @@ constexpr bool AUTO_DIM = true;
 // Measured 47k-divider range; contrast endpoints can be tuned by preference.
 constexpr int ADC_DARK = 700;  // Measured with photoresistor covered.
 constexpr int ADC_BRIGHT = 3100; // Measured under normal room lighting.
-constexpr int CONTRAST_MIN = 24;
+constexpr int CONTRAST_MIN = 1; // Bench-tested minimum; 0 blanks this OLED.
 constexpr int CONTRAST_MAX = 255;
 constexpr uint8_t HISTORY_SIZE = 60;
 
