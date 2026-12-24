@@ -38,7 +38,7 @@ All switches use internal pull-ups, other terminal to ground. LDR to 3V3, 47k re
 - Display normally sleeps with the Windows monitor. User activity wakes it for five seconds. Shared state exchanged safely under short mutex; Core 1 owns display, ADC, render and brightness; Core 0 owns USB and inputs.
 - Ambient auto-dimming on by default. ADC_DARK/ADC_BRIGHT and CONTRAST_MIN/MAX are initial estimates, not calibrated to actual ambient readings. Set AUTO_DIM=false for fixed maximum contrast. Rotation is configurable in firmware. 
 - Sampled FPS history: 60 latest valid/invalid samples (about six seconds with V2 host, 60 seconds with V1). Zero or missing FPS shown as --. No fabricated 1% low. Gaming page uses an approximate reciprocal of instantaneous FPS (~ms) when actual frame-time field is absent. FT and F1 are optional fields for future measured data.
-- Clock remains HH:MM from existing host. No date available in original protocol.
+- Clock displays 12-hour time with AM/PM, while the host continues sending 24-hour HHMM. Midnight displays 12:00 AM; noon displays 12:00 PM. No date available in original protocol.
 - No telemetry for four seconds shows WAITING; normal USB volume still works. Monitor-off flag can blank display until touched.
 
 ## Faster host (optional, separate from V1)
