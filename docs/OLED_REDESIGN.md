@@ -1,5 +1,8 @@
 # OLED revision — design concepts, not implemented
 
+> **December 24, 2026 update:** This is the historical concept document. The implemented V2 sketch, actual schematic pin assignments, and test status are in [OLED_V2_SETUP.md](OLED_V2_SETUP.md). Use that guide rather than the proposed pinout below.
+
+
 The original four-digit vintage LED display is usable but is visually cluttered by unlit segments reflecting ambient light. OLED removes the need for manual direct-drive multiplexing, optical contrast filters and single-segment resistors. It also makes full labels and multiple metrics possible. Preserve the original build as a working historical prototype and consider using a spare RP2040-Zero for this revision.
 
 ## Candidate modules seen in original discussion
