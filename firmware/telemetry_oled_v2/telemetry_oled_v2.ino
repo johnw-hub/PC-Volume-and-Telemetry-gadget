@@ -448,9 +448,22 @@ void drawGaming(const Telemetry& d) {
 }
 void drawClock(const Telemetry& d) {
     header("CLOCK");
-    char buf[8] = "--:--";
-    if (d.time[0]) snprintf(buf,sizeof(buf),"%.2s:%.2s",d.time,d.time+2);
-    centered(25,buf,3);
+    // The host still sends HHMM in 24-hour format. Convert for display only.
+    if (d.time[0]) {
+        int hour24 = (d.time[0] - '0') * 10 + (d.time[1] - '0');
+        int hour12 = hour24 % 12;
+        if (hour12 == 0) hour12 = 12;
+        char buf[8];
+        snprintf(buf, sizeof(buf), "%d:%.2s", hour12, d.time + 2);
+        const char* period = hour24 >= 12 ? "PM" : "AM";
+        // Center the time and period together; align their baselines.
+        int timeWidth = int(strlen(buf)) * 18;
+        int x = (128 - (timeWidth + 6 + 24)) / 2;
+        textAt(x, 25, buf, 3);
+        textAt(x + timeWidth + 6, 33, period, 2);
+    } else {
+        centered(25, "--:--", 3);
+    }
     char footer[22];
     if (d.volume >= 0) snprintf(footer,sizeof(footer),"VOL %d%%",d.volume);
     else snprintf(footer,sizeof(footer),"VOL --");
