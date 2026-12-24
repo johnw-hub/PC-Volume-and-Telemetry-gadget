@@ -35,8 +35,8 @@ constexpr uint32_t DISPLAY_PERIOD_MS = 50;
 constexpr uint32_t STALE_MS = 4000;
 constexpr bool AUTO_DIM = true;
 // Starting estimates; adjust to actual 47k-divider ADC readings later.
-constexpr int ADC_DARK = 200;
-constexpr int ADC_BRIGHT = 3500;
+constexpr int ADC_DARK = 700;  // Measured with photoresistor covered.
+constexpr int ADC_BRIGHT = 3100; // Measured under normal room lighting.
 constexpr int CONTRAST_MIN = 24;
 constexpr int CONTRAST_MAX = 255;
 constexpr uint8_t HISTORY_SIZE = 60;
