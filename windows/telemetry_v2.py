@@ -1,6 +1,5 @@
 # V2 host: faster independent telemetry intervals; V1 protocol and audio fix retained.
 import time
-import mmap
 import struct
 import ctypes
 import ctypes.wintypes as wt
@@ -127,23 +126,80 @@ def get_lhm_stats():
        pass
    return out
 
-def get_rtss_fps():
-   try:
-       shm = mmap.mmap(-1, 65536, "RTSSSharedMemoryV2", access=mmap.ACCESS_READ)
-       sig, ver, app_size, app_offset, app_count = struct.unpack_from("<IIIII", shm, 0)
-       if sig != 0x52545353:  # 'RTSS'
-           shm.close()
-           return 0
-       fps = 0
-       for i in range(app_count):
-           offset = app_offset + i * app_size
-           t0, t1, frames = struct.unpack_from("<III", shm, offset + 260)
-           if t1 > t0 and frames > 0:
-               fps = max(fps, int(round(1000.0 * frames / (t1 - t0))))
-       shm.close()
-       return fps
-   except Exception:
-       return 0
+# RTSS V2 header: signature, version, app stride, app array offset, slot count.
+# Application entry prefix: PID (4), name (260), flags (4),
+# followed by dwTime0, dwTime1 and dwFrames at offsets 268/272/276.
+# Source: RTSS SDK RTSSSharedMemory.h, RTSS_SHARED_MEMORY_APP_ENTRY.
+def rtss_layout(buf):
+    sig, ver, stride, offset, count = struct.unpack_from("<IIIII", buf, 0)
+    if sig != 0x52545353 or ver >> 16 != 2:
+        raise ValueError("RTSS V2 shared memory is not initialized")
+    size = offset + count * stride
+    if stride < 280 or offset < 20 or count > 4096 or size > 512 * 1024 * 1024:
+        raise ValueError("Invalid RTSS application array layout")
+    return stride, offset, count, size
+
+def parse_rtss_fps(buf):
+    stride, offset, count, size = rtss_layout(buf)
+    if size > len(buf):
+        raise ValueError("Incomplete RTSS shared memory view")
+    fps = 0
+    for i in range(count):
+        base = offset + i * stride
+        pid, = struct.unpack_from("<I", buf, base)
+        if not pid:
+            continue
+        t0, t1, frames = struct.unpack_from("<III", buf, base + 268)
+        elapsed = (t1 - t0) & 0xffffffff
+        if t0 and 0 < elapsed <= 60000 and frames:
+            value = int(round(1000.0 * frames / elapsed))
+            if 0 < value <= 32767:
+                fps = max(fps, value)
+    return fps
+
+def get_rtss_fps(debug=False):
+    # Open the existing mapping only (never create a new RTSS mapping).
+    k32 = ctypes.windll.kernel32
+    k32.OpenFileMappingW.argtypes = [wt.DWORD, wt.BOOL, wt.LPCWSTR]
+    k32.OpenFileMappingW.restype = wt.HANDLE
+    k32.MapViewOfFile.argtypes = [wt.HANDLE, wt.DWORD, wt.DWORD, wt.DWORD, ctypes.c_size_t]
+    k32.MapViewOfFile.restype = ctypes.c_void_p
+    k32.UnmapViewOfFile.argtypes = [ctypes.c_void_p]
+    k32.UnmapViewOfFile.restype = wt.BOOL
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.CloseHandle.restype = wt.BOOL
+    handle = None
+    view = None
+    try:
+        FILE_MAP_READ = 0x0004
+        handle = k32.OpenFileMappingW(FILE_MAP_READ, False, "RTSSSharedMemoryV2")
+        if not handle:
+            raise OSError("RTSS shared mapping not found or inaccessible")
+        view = k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 20)
+        if not view:
+            raise OSError("Could not map RTSS header")
+        stride, offset, count, size = rtss_layout(ctypes.string_at(view, 20))
+        k32.UnmapViewOfFile(view)
+        view = None
+        # Map the advertised length, not a fixed 64 KiB.
+        view = k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, size)
+        if not view:
+            raise OSError("Could not map complete RTSS application array")
+        # ctypes exposes the mapped region without copying the entire array.
+        buf = (ctypes.c_ubyte * size).from_address(view)
+        fps = parse_rtss_fps(buf)
+        if debug:
+            print(f"RTSS: {count} slots, stride {stride}, FPS: {fps or 'unavailable'}", flush=True)
+        return fps
+    except (OSError, ValueError, struct.error) as exc:
+        if debug:
+            print(f"RTSS: {exc}", flush=True)
+        return 0
+    finally:
+        if view:
+            k32.UnmapViewOfFile(view)
+        if handle:
+            k32.CloseHandle(handle)
 
 def find_rp2040_port():
    for p in serial.tools.list_ports.comports():
@@ -194,7 +250,15 @@ class HardwareWorker:
 def main():
     parser = argparse.ArgumentParser(description="Desktop gadget V2 host telemetry")
     parser.add_argument("--port", help="Optional explicit COM port; useful with two gadgets attached")
+    parser.add_argument("--fps-test", action="store_true", help="Test RTSS without connecting to the gadget")
     args = parser.parse_args()
+    if args.fps_test:
+        try:
+            while True:
+                get_rtss_fps(debug=True)
+                time.sleep(1.0)
+        except KeyboardInterrupt:
+            return
 
     start_display_power_watcher()
     hardware = HardwareWorker()
@@ -256,7 +320,7 @@ def main():
 
                 if now >= next_fps:
                     next_fps = now + FPS_PERIOD
-                    # Preserve the working original FPS reader exactly.
+                    # Read the SDK-defined RTSS application fields.
                     # Zero is unavailable by convention; not a measured 0 FPS.
                     f = get_rtss_fps()
                     write_fields(ser, F=f if f > 0 else -1)
