@@ -139,11 +139,12 @@ def rtss_layout(buf):
         raise ValueError("Invalid RTSS application array layout")
     return stride, offset, count, size
 
-def parse_rtss_fps(buf):
+def parse_rtss_stats(buf):
     stride, offset, count, size = rtss_layout(buf)
     if size > len(buf):
         raise ValueError("Incomplete RTSS shared memory view")
-    fps = 0
+    best = (0, 0, 0.0)  # sampled FPS, one-second average FPS, frame time (ms)
+    best_score = 0
     for i in range(count):
         base = offset + i * stride
         pid, = struct.unpack_from("<I", buf, base)
@@ -151,13 +152,26 @@ def parse_rtss_fps(buf):
             continue
         t0, t1, frames = struct.unpack_from("<III", buf, base + 268)
         elapsed = (t1 - t0) & 0xffffffff
+        avg = 0
         if t0 and 0 < elapsed <= 60000 and frames:
-            value = int(round(1000.0 * frames / elapsed))
-            if 0 < value <= 32767:
-                fps = max(fps, value)
-    return fps
+            avg = int(round(1000.0 * frames / elapsed))
+            if not 0 < avg <= 32767:
+                avg = 0
+        # RTSS SDK: dwFrameTime in microseconds, updated once per frame.
+        frame_us = struct.unpack_from("<I", buf, base + 280)[0] if stride >= 284 else 0
+        instant = int(round(1000000.0 / frame_us)) if frame_us else 0
+        if not 0 < instant <= 32767:
+            instant = 0
+        fps = instant or avg
+        # Keep both measurements from the same application; preserve the
+        # original highest-average-FPS selection if multiple apps are present.
+        score = avg or instant
+        if score > best_score:
+            best_score = score
+            best = (fps, avg, frame_us / 1000.0 if instant else 0.0)
+    return best
 
-def get_rtss_fps(debug=False):
+def get_rtss_stats(debug=False):
     # Open the existing mapping only (never create a new RTSS mapping).
     k32 = ctypes.windll.kernel32
     k32.OpenFileMappingW.argtypes = [wt.DWORD, wt.BOOL, wt.LPCWSTR]
@@ -187,14 +201,14 @@ def get_rtss_fps(debug=False):
             raise OSError("Could not map complete RTSS application array")
         # ctypes exposes the mapped region without copying the entire array.
         buf = (ctypes.c_ubyte * size).from_address(view)
-        fps = parse_rtss_fps(buf)
+        fps, avg, frame_ms = parse_rtss_stats(buf)
         if debug:
-            print(f"RTSS: {count} slots, stride {stride}, FPS: {fps or 'unavailable'}", flush=True)
-        return fps
+            print(f"RTSS: FPS {fps or 'unavailable'} | 1s avg {avg or '--'} | frame time {frame_ms:.3f} ms", flush=True)
+        return fps, avg, frame_ms
     except (OSError, ValueError, struct.error) as exc:
         if debug:
             print(f"RTSS: {exc}", flush=True)
-        return 0
+        return 0, 0, 0.0
     finally:
         if view:
             k32.UnmapViewOfFile(view)
@@ -255,7 +269,7 @@ def main():
     if args.fps_test:
         try:
             while True:
-                get_rtss_fps(debug=True)
+                get_rtss_stats(debug=True)
                 time.sleep(1.0)
         except KeyboardInterrupt:
             return
@@ -322,8 +336,8 @@ def main():
                     next_fps = now + FPS_PERIOD
                     # Read the SDK-defined RTSS application fields.
                     # Zero is unavailable by convention; not a measured 0 FPS.
-                    f = get_rtss_fps()
-                    write_fields(ser, F=f if f > 0 else -1)
+                    f, avg, frame_ms = get_rtss_stats()
+                    write_fields(ser, F=f if f > 0 else -1, FT=f"{frame_ms:.3f}")
 
                 if now >= next_usage:
                     next_usage = now + USAGE_PERIOD
