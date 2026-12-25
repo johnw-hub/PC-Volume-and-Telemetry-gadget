@@ -43,7 +43,7 @@ All switches use internal pull-ups, other terminal to ground. LDR to 3V3, 47k re
 
 ## Faster host (optional, separate from V1)
 
-[telemetry_v2.py](../windows/telemetry_v2.py) keeps original FPS reader (known working in compatible games), audio endpoint refresh and monitor power watcher. No new dependencies. LibreHardwareMonitor HTTP runs on background thread.
+[telemetry_v2.py](../windows/telemetry_v2.py) uses SDK-defined RTSS FPS offsets, maps the advertised shared-memory array size, and retains the original audio endpoint refresh and monitor power watcher. The earlier reader used offset 260 instead of 268; V2 correction passed synthetic parser and syntax tests, but live Windows verification is pending. No new dependencies. LibreHardwareMonitor HTTP runs on background thread.
 
 | Data | Target cadence |
 |---|---|
@@ -52,7 +52,7 @@ All switches use internal pull-ups, other terminal to ground. LDR to 3V3, 47k re
 | CPU/GPU utilization | 250 ms |
 | CPU/GPU temperature, RAM, clock, monitor power | 1 s |
 
-These are polling targets, not guaranteed measurement rates; RTSS/LHM may update slower. Faster polling cannot capture every frame time. Actual per-frame RTSS stream and 1% low calculation are not implemented. No change to original shared-memory reader offsets.
+These are polling targets, not guaranteed measurement rates; RTSS/LHM may update slower. Faster polling cannot capture every frame time. Actual per-frame RTSS stream and 1% low calculation are not implemented. Use `py telemetry_v2.py --fps-test` to see RTSS readings without the gadget. Press Ctrl+C to exit. The measured RTSS FPS field may only update about once per second even though the host polls at 10 Hz.
 
 Close old telemetry first. From Windows PowerShell, run:
 
