@@ -56,8 +56,8 @@ struct Telemetry {
     int cpuUsage = -1, gpuUsage = -1, ram = -1, fps = -1;
     int monitor = 1;
     char time[5] = "";
-    float frameMs = -1; // Optional future host field FT (actual ms).
-    int low1 = -1;      // Optional future host field F1 (true 1% low).
+    float frameMs = -1; // Host field FT (measured and smoothed ms).
+    int low1 = -1;      // Host field F1 (RTSS-reported 1% low).
 };
 
 struct UiState {
@@ -287,6 +287,7 @@ bool parseField(char* key, char* value) {
     else if (!strcmp(key, "R")) d.ram = v <= 100 ? v : -1;
     else if (!strcmp(key, "F")) {
         d.fps = v;
+    } else if (!strcmp(key, "FR")) {
         addFpsSample(v > 0 ? v : -1);
     } else if (!strcmp(key, "S")) {
         if (v != 0 && v != 1) return false;
@@ -299,13 +300,21 @@ bool parseField(char* key, char* value) {
 void parseLine(char* line, uint32_t now) {
     int oldV = current.data.volume, oldM = current.data.mute;
     bool valid = false;
+    bool gotFps = false, gotRawFps = false;
     char* save = nullptr;
     for (char* field = strtok_r(line, ",", &save); field; field = strtok_r(nullptr, ",", &save)) {
         char* colon = strchr(field, ':');
         if (!colon) continue;
         *colon = 0;
-        if (parseField(field, colon + 1)) valid = true;
+        if (parseField(field, colon + 1)) {
+            valid = true;
+            if (!strcmp(field, "F")) gotFps = true;
+            if (!strcmp(field, "FR")) gotRawFps = true;
+        }
     }
+    // New hosts send smoothed F and raw FR together. Old hosts only send F.
+    if (gotFps && !gotRawFps)
+        addFpsSample(current.data.fps > 0 ? current.data.fps : -1);
     if (valid) {
         current.gotPacket = true;
         current.lastPacket = now;
