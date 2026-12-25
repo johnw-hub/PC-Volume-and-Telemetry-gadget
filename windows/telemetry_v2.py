@@ -1,5 +1,6 @@
 # V2 host: faster independent telemetry intervals; V1 protocol and audio fix retained.
 import time
+from collections import deque
 import struct
 import ctypes
 import ctypes.wintypes as wt
@@ -17,6 +18,9 @@ from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 LHM_URL = "http://localhost:8085/data.json"
 BAUD = 115200
 POLL_INTERVAL = 1.0
+# RTSS statistics framerate fields typically use tenths of FPS.
+# Verify against the live OSD using --fps-test (raw value is also printed).
+RTSS_LOW_DIVISOR = 10.0
 
 # ---------------- MONITOR POWER STATE ----------------
 monitor_on = 1
@@ -143,7 +147,8 @@ def parse_rtss_stats(buf):
     stride, offset, count, size = rtss_layout(buf)
     if size > len(buf):
         raise ValueError("Incomplete RTSS shared memory view")
-    best = (0, 0, 0.0)  # sampled FPS, one-second average FPS, frame time (ms)
+    best = (0, 0, 0.0, -1, 0)  # FPS, 1s avg, ms, 1% low, raw low statistic
+    version = struct.unpack_from("<I", buf, 4)[0]
     best_score = 0
     for i in range(count):
         base = offset + i * stride
@@ -168,7 +173,13 @@ def parse_rtss_stats(buf):
         score = avg or instant
         if score > best_score:
             best_score = score
-            best = (fps, avg, frame_us / 1000.0 if instant else 0.0)
+            # RTSS SDK v2.13+ statistic, after the aligned LARGE_INTEGER
+            # timestamps and 1024-element low-frametime buffer.
+            low_raw = struct.unpack_from("<I", buf, base + 9176)[0] if version >= 0x0002000D and stride >= 9180 else 0
+            low = int(round(low_raw / RTSS_LOW_DIVISOR)) if low_raw else -1
+            if not 0 < low <= 32767:
+                low = -1
+            best = (fps, avg, frame_us / 1000.0 if instant else 0.0, low, low_raw)
     return best
 
 def get_rtss_stats(debug=False):
@@ -201,14 +212,14 @@ def get_rtss_stats(debug=False):
             raise OSError("Could not map complete RTSS application array")
         # ctypes exposes the mapped region without copying the entire array.
         buf = (ctypes.c_ubyte * size).from_address(view)
-        fps, avg, frame_ms = parse_rtss_stats(buf)
+        fps, avg, frame_ms, low, low_raw = parse_rtss_stats(buf)
         if debug:
-            print(f"RTSS: FPS {fps or 'unavailable'} | 1s avg {avg or '--'} | frame time {frame_ms:.3f} ms", flush=True)
-        return fps, avg, frame_ms
+            print(f"RTSS: FPS {fps or 'unavailable'} | 1s avg {avg or '--'} | frame time {frame_ms:.3f} ms | 1% low {low if low > 0 else '--'} (raw {low_raw})", flush=True)
+        return fps, avg, frame_ms, low, low_raw
     except (OSError, ValueError, struct.error) as exc:
         if debug:
             print(f"RTSS: {exc}", flush=True)
-        return 0, 0, 0.0
+        return 0, 0, 0.0, -1, 0
     finally:
         if view:
             k32.UnmapViewOfFile(view)
@@ -228,9 +239,34 @@ def find_rp2040_port():
 import argparse
 
 FPS_PERIOD = 0.100
+FPS_DISPLAY_PERIOD = 0.400
+FPS_SMOOTH_SAMPLES = 5
 AUDIO_PERIOD = 0.050
 USAGE_PERIOD = 0.250
 SLOW_PERIOD = 1.000
+
+class FpsReadout:
+    def __init__(self):
+        self.samples = deque(maxlen=FPS_SMOOTH_SAMPLES)
+        self.next_update = 0.0
+        self.value = (-1, 0.0)
+
+    def update(self, now, fps, frame_ms):
+        if fps <= 0:
+            self.samples.clear()
+            self.next_update = 0.0
+            self.value = (-1, 0.0)
+            return self.value
+        self.samples.append((fps, frame_ms))
+        if now >= self.next_update:
+            self.next_update = now + FPS_DISPLAY_PERIOD
+            # Mean of sampled FPS and measured frame times. Keep the
+            # high-resolution instantaneous samples separately for the graph.
+            mean_fps = int(round(sum(f for f, _ in self.samples) / len(self.samples)))
+            times = [ms for _, ms in self.samples if ms > 0]
+            mean_ms = sum(times) / len(times) if times else 0.0
+            self.value = (mean_fps, mean_ms)
+        return self.value
 
 def write_fields(ser, **fields):
     packet = ",".join(f"{k}:{v}" for k, v in fields.items()) + "\n"
@@ -280,6 +316,7 @@ def main():
     ser = None
     rx = bytearray()
     pending = []
+    fps_readout = FpsReadout()
     next_audio = next_fps = next_usage = next_slow = 0.0
 
     try:
@@ -298,6 +335,7 @@ def main():
                     continue
                 rx.clear()
                 pending.clear()
+                fps_readout = FpsReadout()
                 next_audio = next_fps = next_usage = next_slow = 0.0
 
             try:
@@ -336,8 +374,12 @@ def main():
                     next_fps = now + FPS_PERIOD
                     # Read the SDK-defined RTSS application fields.
                     # Zero is unavailable by convention; not a measured 0 FPS.
-                    f, avg, frame_ms = get_rtss_stats()
-                    write_fields(ser, F=f if f > 0 else -1, FT=f"{frame_ms:.3f}")
+                    f, avg, frame_ms, low, _ = get_rtss_stats()
+                    smooth_fps, smooth_ms = fps_readout.update(now, f, frame_ms)
+                    # F/FT remain compatible with existing firmware; FR adds
+                    # the unfiltered history sample for updated firmware.
+                    write_fields(ser, F=smooth_fps, FT=f"{smooth_ms:.3f}",
+                                 FR=f if f > 0 else -1, F1=low)
 
                 if now >= next_usage:
                     next_usage = now + USAGE_PERIOD
